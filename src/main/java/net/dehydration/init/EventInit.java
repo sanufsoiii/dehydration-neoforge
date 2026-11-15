@@ -52,6 +52,12 @@ public class EventInit {
         // Fabric: ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD -> end of ServerPlayer.changeDimension
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerChangedDimensionEvent.class, event -> {
             if (event.getEntity() instanceof ServerPlayer player) {
+                // The client re-creates its LocalPlayer on a dimension change (ClientPacketListener.handleRespawn),
+                // so its ThirstManager starts at the default level. ServerPlayer.changeDimension does not call
+                // teleportTo, therefore the synced level has to be invalidated here as well; the next doTick then
+                // sends the real level to the new client player. Without this the HUD shows a full bar until the
+                // next thirst change.
+                ((ServerPlayerAccess) player).setSyncedThirstLevel(-1);
                 ((ServerPlayerAccess) player).compatSync();
             }
         });
