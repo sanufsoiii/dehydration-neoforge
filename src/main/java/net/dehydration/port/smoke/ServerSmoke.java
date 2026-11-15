@@ -408,7 +408,7 @@ public final class ServerSmoke {
                 && CauldronInteraction.WATER.map().containsKey(Items.BOWL));
 
         // hydration_items data (DataLoader via AddReloadListenerEvent)
-        check("hydration templates", () -> DehydrationMain.HYDRATION_TEMPLATES.size(), !DehydrationMain.HYDRATION_TEMPLATES.isEmpty());
+        check("hydration templates", () -> DehydrationMain.HYDRATION_TEMPLATES.size(), DehydrationMain.HYDRATION_TEMPLATES.size() == 5);
 
         // Thirst data on a ServerPlayer (PlayerEntityMixin save/load)
         FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
