@@ -3,122 +3,135 @@ package net.dehydration.fluid.storage;
 import net.dehydration.block.CampfireCauldronBlock;
 import net.dehydration.block.entity.CampfireCauldronEntity;
 import net.dehydration.init.FluidInit;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
-import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
-import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
-import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage;
-import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
-public class CampfireCauldronFluidStorage extends SingleVariantStorage<FluidVariant> {
+/**
+ * Fabric: {@code SingleVariantStorage<FluidVariant>} whose final commit called {@code setLevel} and, after an
+ * insertion that was not purified water into purified water, {@code onFillingCauldron()}. NeoForge has no
+ * transactions: the content is read from the block (level) and the block entity (boiled = purified) on every call,
+ * SIMULATE only computes, EXECUTE applies the same changes at once. One level = one bottle, see {@link FluidLevels}.
+ */
+public class CampfireCauldronFluidStorage implements IFluidHandler {
 
-    private static final long CAPACITY = FluidConstants.BOTTLE * 4L;
+    private static final int MAX_LEVEL = 4;
 
     private final Level world;
     private final BlockPos pos;
     private final BlockState state;
     private final CampfireCauldronEntity campfireCauldronEntity;
 
-    private int fluidLevel;
-    private boolean updateBoiling = false;
-
     public CampfireCauldronFluidStorage(Level world, BlockPos pos, BlockState state, CampfireCauldronEntity campfireCauldronEntity) {
         this.world = world;
         this.pos = pos;
         this.state = state;
         this.campfireCauldronEntity = campfireCauldronEntity;
-        this.fluidLevel = state.getValue(CampfireCauldronBlock.LEVEL);
-        if (this.fluidLevel > 0) {
-            this.variant = campfireCauldronEntity.isBoiled ? FluidVariant.of(FluidInit.PURIFIED_WATER) : FluidVariant.of(Fluids.WATER);
-            this.amount = this.fluidLevel * FluidConstants.BOTTLE;
+    }
+
+    private BlockState currentState() {
+        BlockState current = this.world.getBlockState(this.pos);
+        return current.getBlock() instanceof CampfireCauldronBlock ? current : this.state;
+    }
+
+    private int fluidLevel() {
+        return currentState().getValue(CampfireCauldronBlock.LEVEL);
+    }
+
+    /** The stored fluid, {@link Fluids#EMPTY} when the cauldron is empty. */
+    private Fluid variant() {
+        if (fluidLevel() <= 0) {
+            return Fluids.EMPTY;
         }
+        return this.campfireCauldronEntity.isBoiled ? FluidInit.PURIFIED_WATER : Fluids.WATER;
+    }
+
+    protected boolean canExtract(Fluid fluid) {
+        return variant() == fluid && fluidLevel() > 0;
+    }
+
+    protected boolean canInsert(Fluid fluid) {
+        return (fluid == Fluids.WATER || fluid == FluidInit.PURIFIED_WATER) && fluidLevel() < MAX_LEVEL;
     }
 
     @Override
-    protected FluidVariant getBlankVariant() {
-        return FluidVariant.blank();
-    }
-
-    @Override
-    protected long getCapacity(FluidVariant variant) {
-        return CAPACITY;
-    }
-
-    @Override
-    protected boolean canExtract(FluidVariant variant) {
-        return this.variant.getFluid() == variant.getFluid() && this.fluidLevel > 0;
-    }
-
-    @Override
-    protected boolean canInsert(FluidVariant variant) {
-        return (variant.getFluid() == Fluids.WATER || variant.getFluid() == FluidInit.PURIFIED_WATER) && this.fluidLevel < 4;
-    }
-
-    @Override
-    protected void readSnapshot(ResourceAmount<FluidVariant> snapshot) {
-        super.readSnapshot(snapshot);
-        this.fluidLevel = Math.min((int) (this.amount / FluidConstants.BOTTLE), 4);
-        this.updateBoiling = !this.variant.isBlank() && this.variant.getFluid() != FluidInit.PURIFIED_WATER;
-    }
-
-    @Override
-    public long insert(FluidVariant insertedVariant, long maxAmount, TransactionContext transaction) {
-        StoragePreconditions.notBlankNotNegative(insertedVariant, maxAmount);
-        if (!canInsert(insertedVariant)) {
+    public int fill(FluidStack resource, FluidAction action) {
+        if (resource.isEmpty() || !canInsert(resource.getFluid())) {
             return 0;
         }
-        updateSnapshots(transaction);
-        int levelIncrease = Math.min((int) (maxAmount / FluidConstants.BOTTLE), 4 - this.fluidLevel);
+        int fluidLevel = fluidLevel();
+        int levelIncrease = Math.min(FluidLevels.toLevels(resource.getAmount()), MAX_LEVEL - fluidLevel);
         if (levelIncrease <= 0) {
             return 0;
         }
-        this.fluidLevel += levelIncrease;
-        long insertedAmount = levelIncrease * FluidConstants.BOTTLE;
-        this.amount += insertedAmount;
-        if (this.variant.getFluid() != FluidInit.PURIFIED_WATER || insertedVariant.getFluid() != FluidInit.PURIFIED_WATER) {
-            this.updateBoiling = true;
+        if (action.execute()) {
+            boolean updateBoiling = variant() != FluidInit.PURIFIED_WATER || resource.getFluid() != FluidInit.PURIFIED_WATER;
+            onFinalCommit(fluidLevel + levelIncrease, updateBoiling);
         }
-        if (this.variant.isBlank()) {
-            this.variant = insertedVariant;
-        } else if (this.variant.getFluid() != insertedVariant.getFluid()) {
-            this.variant = FluidVariant.of(Fluids.WATER);
-        }
-        return insertedAmount;
+        return FluidLevels.toAmount(levelIncrease);
     }
 
     @Override
-    public long extract(FluidVariant extractedVariant, long maxAmount, TransactionContext transaction) {
-        StoragePreconditions.notBlankNotNegative(extractedVariant, maxAmount);
-        if (!canExtract(extractedVariant)) {
-            return 0;
+    public FluidStack drain(FluidStack resource, FluidAction action) {
+        if (resource.isEmpty() || !canExtract(resource.getFluid())) {
+            return FluidStack.EMPTY;
         }
-        updateSnapshots(transaction);
-        int levelDecrease = Math.min((int) (maxAmount / FluidConstants.BOTTLE), this.fluidLevel);
+        return extractLevels(resource.getFluid(), FluidLevels.toLevels(resource.getAmount()), action);
+    }
+
+    @Override
+    public FluidStack drain(int maxDrain, FluidAction action) {
+        Fluid variant = variant();
+        if (variant == Fluids.EMPTY || !canExtract(variant)) {
+            return FluidStack.EMPTY;
+        }
+        return extractLevels(variant, FluidLevels.toLevels(maxDrain), action);
+    }
+
+    private FluidStack extractLevels(Fluid extracted, int maxLevels, FluidAction action) {
+        int fluidLevel = fluidLevel();
+        int levelDecrease = Math.min(maxLevels, fluidLevel);
         if (levelDecrease <= 0) {
-            return 0;
+            return FluidStack.EMPTY;
         }
-        this.fluidLevel -= levelDecrease;
-        long extractedAmount = levelDecrease * FluidConstants.BOTTLE;
-        this.amount -= extractedAmount;
-        if (this.amount <= 0 || this.fluidLevel <= 0) {
-            this.fluidLevel = 0;
-            this.amount = 0;
-            this.variant = this.getBlankVariant();
+        if (action.execute()) {
+            onFinalCommit(fluidLevel - levelDecrease, false);
         }
-        return extractedAmount;
+        return new FluidStack(extracted, FluidLevels.toAmount(levelDecrease));
     }
 
-    @Override
-    protected void onFinalCommit() {
-        if (this.state.getBlock() instanceof CampfireCauldronBlock campfireCauldronBlock) {
-            campfireCauldronBlock.setLevel(this.world, this.pos, this.state, this.fluidLevel);
-            if (this.updateBoiling) {
+    private void onFinalCommit(int fluidLevel, boolean updateBoiling) {
+        BlockState currentState = currentState();
+        if (currentState.getBlock() instanceof CampfireCauldronBlock campfireCauldronBlock) {
+            campfireCauldronBlock.setLevel(this.world, this.pos, currentState, fluidLevel);
+            if (updateBoiling) {
                 this.campfireCauldronEntity.onFillingCauldron();
             }
         }
+    }
+
+    @Override
+    public int getTanks() {
+        return 1;
+    }
+
+    @Override
+    public FluidStack getFluidInTank(int tank) {
+        Fluid variant = variant();
+        return variant == Fluids.EMPTY ? FluidStack.EMPTY : new FluidStack(variant, FluidLevels.toAmount(fluidLevel()));
+    }
+
+    @Override
+    public int getTankCapacity(int tank) {
+        return FluidLevels.toAmount(MAX_LEVEL);
+    }
+
+    @Override
+    public boolean isFluidValid(int tank, FluidStack stack) {
+        return stack.is(Fluids.WATER) || stack.is(FluidInit.PURIFIED_WATER);
     }
 }

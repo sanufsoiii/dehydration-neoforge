@@ -1,3 +1,6 @@
+// NOT COMPILED (port note). Bootstrap.bootStrap() runs before mod loading on NeoForge (client: Main before new Minecraft;
+// server: Main before ServerModLoader.load()). This injection class-loads ItemInit there, i.e. registers items into frozen
+// registries -> crash. The same four calls run in DehydrationMain.onCommonSetup (FMLCommonSetupEvent.enqueueWork) instead.
 package net.dehydration.mixin;
 
 import net.dehydration.block.entity.RainwaterCollectorBehavior;

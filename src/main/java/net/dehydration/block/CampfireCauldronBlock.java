@@ -3,12 +3,6 @@ package net.dehydration.block;
 import net.dehydration.block.entity.CampfireCauldronEntity;
 import net.dehydration.init.BlockInit;
 import net.dehydration.init.SoundInit;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorageUtil;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
-import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -50,6 +44,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.fluids.FluidUtil;
 import org.jetbrains.annotations.Nullable;
 
 public class CampfireCauldronBlock extends Block implements EntityBlock {
@@ -107,8 +102,9 @@ public class CampfireCauldronBlock extends Block implements EntityBlock {
     @Override
     public ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!player.getItemInHand(hand).isEmpty()) {
-            Storage<FluidVariant> storage = FluidStorage.SIDED.find(world, pos, hit.getDirection().getOpposite());
-            if (storage != null && FluidStorageUtil.interactWithFluidStorage(storage, player, hand)) {
+            // Fabric: FluidStorage.SIDED.find(...) + FluidStorageUtil.interactWithFluidStorage(storage, player, hand):
+            // fill the held container from the block first, otherwise empty it into the block.
+            if (FluidUtil.interactWithFluidHandler(player, hand, world, pos, hit.getDirection().getOpposite())) {
                 return ItemInteractionResult.sidedSuccess(world.isClientSide());
             }
         }
@@ -152,7 +148,6 @@ public class CampfireCauldronBlock extends Block implements EntityBlock {
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public void animateTick(BlockState state, Level world, BlockPos pos, RandomSource random) {
         if (random.nextInt(12) == 0 && this.isFireBurning(world, pos) && state.getValue(LEVEL) > 0) {
             world.playLocalSound((double) pos.getX() + 0.5D, (double) pos.getY() + 0.5D, (double) pos.getZ() + 0.5D, SoundInit.CAULDRON_BUBBLE_EVENT, SoundSource.BLOCKS, 0.5F,

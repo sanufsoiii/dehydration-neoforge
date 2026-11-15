@@ -2,105 +2,131 @@ package net.dehydration.fluid.storage;
 
 import net.dehydration.init.FluidInit;
 import net.dehydration.init.ItemInit;
-import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
-import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
-import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
-import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage;
-import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
 
-public class BowlFluidStorage extends SingleVariantStorage<FluidVariant> {
+/**
+ * Fabric: {@code SingleVariantStorage<FluidVariant>} that exchanged the bowl item through its {@code ContainerItemContext}.
+ * NeoForge: the handler replaces its own stack on EXECUTE and returns it from {@link #getContainer()}.
+ * A bowl holds two levels (two bottles), see {@link FluidLevels}.
+ */
+public class BowlFluidStorage implements IFluidHandlerItem, InsertionSupport {
 
-    private final static long BOWL_CAPACITY = FluidConstants.BOTTLE * 2;
+    private final static int BOWL_LEVELS = 2;
+    private final static int BOWL_CAPACITY = FluidLevels.toAmount(BOWL_LEVELS);
 
-    private final ItemStack stack;
-    private final ContainerItemContext context;
+    private ItemStack stack;
 
-    public BowlFluidStorage(ItemStack stack, ContainerItemContext context) {
+    public BowlFluidStorage(ItemStack stack) {
         this.stack = stack;
-        this.context = context;
     }
 
-    @Override
-    protected FluidVariant getBlankVariant() {
-        return FluidVariant.blank();
-    }
-
-    @Override
     public boolean isResourceBlank() {
         return stack.is(Items.BOWL);
     }
 
-    @Override
-    public FluidVariant getResource() {
+    public Fluid getResource() {
         if (stack.is(ItemInit.WATER_BOWL)) {
-            return FluidVariant.of(Fluids.WATER);
+            return Fluids.WATER;
         } else if (stack.is(ItemInit.PURIFIED_WATER_BOWL)) {
-            return FluidVariant.of(FluidInit.PURIFIED_WATER);
+            return FluidInit.PURIFIED_WATER;
         }
-        return getBlankVariant();
+        return Fluids.EMPTY;
     }
 
-    @Override
-    public long getAmount() {
+    public int getAmount() {
         return (stack.is(ItemInit.WATER_BOWL) || stack.is(ItemInit.PURIFIED_WATER_BOWL)) ? BOWL_CAPACITY : 0;
     }
 
-    @Override
-    protected long getCapacity(FluidVariant variant) {
-        return BOWL_CAPACITY;
-    }
-
-    @Override
-    protected boolean canExtract(FluidVariant variant) {
-        if (variant.isOf(Fluids.WATER)) {
+    protected boolean canExtract(Fluid variant) {
+        if (variant == Fluids.WATER) {
             return stack.is(ItemInit.WATER_BOWL) || stack.is(ItemInit.PURIFIED_WATER_BOWL);
-        } else if (variant.isOf(FluidInit.PURIFIED_WATER)) {
+        } else if (variant == FluidInit.PURIFIED_WATER) {
             return stack.is(ItemInit.PURIFIED_WATER_BOWL);
         }
         return false;
     }
 
-    @Override
-    protected boolean canInsert(FluidVariant variant) {
-        return stack.is(Items.BOWL) && (variant.getFluid() == Fluids.WATER || variant.getFluid() == FluidInit.PURIFIED_WATER);
+    protected boolean canInsert(Fluid variant) {
+        return stack.is(Items.BOWL) && (variant == Fluids.WATER || variant == FluidInit.PURIFIED_WATER);
     }
 
     @Override
-    public long insert(FluidVariant insertedVariant, long maxAmount, TransactionContext transaction) {
-        StoragePreconditions.notBlankNotNegative(insertedVariant, maxAmount);
-        if (!canInsert(insertedVariant)) {
+    public int fill(FluidStack resource, FluidAction action) {
+        if (resource.isEmpty() || !canInsert(resource.getFluid())) {
             return 0;
         }
-        if (maxAmount < BOWL_CAPACITY) {
+        if (FluidLevels.toLevels(resource.getAmount()) < BOWL_LEVELS) {
             return 0;
         }
 
-        ItemStack newStack = new ItemStack(insertedVariant.isOf(FluidInit.PURIFIED_WATER) ? ItemInit.PURIFIED_WATER_BOWL : ItemInit.WATER_BOWL);
-        if (context.exchange(ItemVariant.of(newStack), 1, transaction) == 1) {
-            return BOWL_CAPACITY;
+        if (action.execute()) {
+            this.stack = new ItemStack(resource.is(FluidInit.PURIFIED_WATER) ? ItemInit.PURIFIED_WATER_BOWL : ItemInit.WATER_BOWL);
         }
-        return 0;
+        return BOWL_CAPACITY;
     }
 
     @Override
-    public long extract(FluidVariant extractedVariant, long maxAmount, TransactionContext transaction) {
-        StoragePreconditions.notBlankNotNegative(extractedVariant, maxAmount);
-        if (!canExtract(extractedVariant)) {
-            return 0;
+    public FluidStack drain(FluidStack resource, FluidAction action) {
+        if (resource.isEmpty() || !canExtract(resource.getFluid())) {
+            return FluidStack.EMPTY;
         }
-        if (maxAmount < BOWL_CAPACITY) {
-            return 0;
+        return extract(resource.getFluid(), resource.getAmount(), action);
+    }
+
+    @Override
+    public FluidStack drain(int maxDrain, FluidAction action) {
+        Fluid resource = getResource();
+        if (resource == Fluids.EMPTY || !canExtract(resource)) {
+            return FluidStack.EMPTY;
+        }
+        return extract(resource, maxDrain, action);
+    }
+
+    private FluidStack extract(Fluid extracted, int maxAmount, FluidAction action) {
+        if (FluidLevels.toLevels(maxAmount) < BOWL_LEVELS) {
+            return FluidStack.EMPTY;
         }
 
-        ItemStack newStack = new ItemStack(Items.BOWL);
-        if (context.exchange(ItemVariant.of(newStack), 1, transaction) == 1) {
-            return BOWL_CAPACITY;
+        if (action.execute()) {
+            this.stack = new ItemStack(Items.BOWL);
         }
-        return 0;
+        return new FluidStack(extracted, BOWL_CAPACITY);
+    }
+
+    @Override
+    public ItemStack getContainer() {
+        return this.stack;
+    }
+
+    @Override
+    public int getTanks() {
+        return 1;
+    }
+
+    @Override
+    public FluidStack getFluidInTank(int tank) {
+        Fluid resource = getResource();
+        return resource == Fluids.EMPTY ? FluidStack.EMPTY : new FluidStack(resource, getAmount());
+    }
+
+    @Override
+    public int getTankCapacity(int tank) {
+        return BOWL_CAPACITY;
+    }
+
+    @Override
+    public boolean isFluidValid(int tank, FluidStack stack) {
+        return stack.is(Fluids.WATER) || stack.is(FluidInit.PURIFIED_WATER);
+    }
+
+    /** Fabric: SingleVariantStorage always supports insertion (also for a filled bowl). */
+    @Override
+    public boolean supportsInsertion() {
+        return true;
     }
 }

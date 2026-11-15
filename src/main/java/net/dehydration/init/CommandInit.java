@@ -2,19 +2,21 @@ package net.dehydration.init;
 
 import net.dehydration.access.ThirstManagerAccess;
 import net.dehydration.network.ThirstServerPacket;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import java.util.Collection;
 
 public class CommandInit {
 
     public static void init() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, dedicated, environment) -> {
-            dispatcher.register((Commands.literal("thirst").requires((serverCommandSource) -> {
+        // Fabric: CommandRegistrationCallback.EVENT
+        NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, event -> {
+            event.getDispatcher().register((Commands.literal("thirst").requires((serverCommandSource) -> {
                 return serverCommandSource.hasPermission(3);
             })).then((Commands.argument("targets", EntityArgument.players()).then(Commands.literal("true").executes((commandContext) -> {
                 return executeThirstCommand(commandContext.getSource(), EntityArgument.getPlayers(commandContext, "targets"), true);

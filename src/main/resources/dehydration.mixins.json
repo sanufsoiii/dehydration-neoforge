@@ -10,7 +10,6 @@
     "ItemStackMixin",
     "MilkBucketItemMixin",
     "ItemMixin",
-    "BootstrapMixin",
     "DispenserBlockMixin",
     "HoneyBottleItemMixin",
     "CauldronBehaviorMixin",
@@ -23,8 +22,8 @@
     "PotionItemMixin"
   ],
   "client": [
-    "client.InGameHudMixin",
-    "client.ClientPlayerEntityMixin"
+    "client.ClientPlayerEntityMixin",
+    "client.LiquidBlockRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -6,10 +6,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.dehydration.DehydrationMain;
 import net.dehydration.api.HydrationTemplate;
-import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.item.Item;
 import java.io.InputStreamReader;
@@ -20,12 +20,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-public class DataLoader implements SimpleSynchronousResourceReloadListener {
-
-    @Override
-    public ResourceLocation getFabricId() {
-        return DehydrationMain.identifierOf("loader");
-    }
+// Fabric: SimpleSynchronousResourceReloadListener (id dehydration:loader), which is this vanilla interface plus an id
+public class DataLoader implements ResourceManagerReloadListener {
 
     @Override
     public void onResourceManagerReload(ResourceManager manager) {

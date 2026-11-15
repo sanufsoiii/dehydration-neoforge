@@ -2,103 +2,120 @@ package net.dehydration.fluid.storage;
 
 import net.dehydration.init.FluidInit;
 import net.dehydration.init.ItemInit;
-import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
-import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
-import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
-import net.fabricmc.fabric.api.transfer.v1.storage.base.ExtractionOnlyStorage;
-import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
-import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.level.material.Fluid;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 
-public class PurifiedWaterPotionStorage implements ExtractionOnlyStorage<FluidVariant>, SingleSlotStorage<FluidVariant> {
-    private static final FluidVariant CONTAINED_FLUID = FluidVariant.of(FluidInit.PURIFIED_WATER);
-    private static final long CONTAINED_AMOUNT = FluidConstants.BOTTLE;
+/**
+ * Fabric: {@code ExtractionOnlyStorage<FluidVariant>, SingleSlotStorage<FluidVariant>} on a {@code ContainerItemContext}.
+ * NeoForge: the handler owns the stack and turns it into a glass bottle on EXECUTE. One bottle = one level, see {@link FluidLevels}.
+ */
+public class PurifiedWaterPotionStorage implements IFluidHandlerItem, InsertionSupport {
+    private static final Fluid CONTAINED_FLUID = FluidInit.PURIFIED_WATER;
+    private static final int CONTAINED_AMOUNT = FluidLevels.toAmount(1);
 
     @Nullable
-    public static PurifiedWaterPotionStorage find(ContainerItemContext context) {
-        return isPurifiedWaterPotion(context) ? new PurifiedWaterPotionStorage(context) : null;
+    public static PurifiedWaterPotionStorage find(ItemStack stack) {
+        return isPurifiedWaterPotion(stack) ? new PurifiedWaterPotionStorage(stack) : null;
     }
 
-    private static boolean isPurifiedWaterPotion(ContainerItemContext context) {
-        ItemVariant variant = context.getItemVariant();
-        if (!variant.isOf(Items.POTION)) {
+    private static boolean isPurifiedWaterPotion(ItemStack stack) {
+        if (!stack.is(Items.POTION)) {
             return false;
         }
-        Optional<Holder<Potion>> potion = variant.toStack().getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).potion();
+        Optional<Holder<Potion>> potion = stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).potion();
         return potion.isPresent() && potion.get() == ItemInit.PURIFIED_WATER;
     }
 
-    private final ContainerItemContext context;
+    private ItemStack container;
 
-    private PurifiedWaterPotionStorage(ContainerItemContext context) {
-        this.context = context;
+    private PurifiedWaterPotionStorage(ItemStack container) {
+        this.container = container;
     }
 
     private boolean isPurifiedWaterPotion() {
-        return isPurifiedWaterPotion(context);
+        return isPurifiedWaterPotion(container);
     }
 
-    private ItemVariant mapToGlassBottle() {
-        ItemStack newStack = context.getItemVariant().toStack();
+    private ItemStack mapToGlassBottle() {
+        ItemStack newStack = container.copy();
         newStack.set(DataComponents.POTION_CONTENTS, PotionContents.EMPTY);
-        return ItemVariant.of(Items.GLASS_BOTTLE, newStack.getComponentsPatch());
+        return newStack.transmuteCopy(Items.GLASS_BOTTLE, 1);
     }
 
     @Override
-    public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-        StoragePreconditions.notBlankNotNegative(resource, maxAmount);
-
-        if (!isPurifiedWaterPotion()) return 0;
-
-        if (resource.equals(CONTAINED_FLUID) && maxAmount >= CONTAINED_AMOUNT) {
-            if (context.exchange(mapToGlassBottle(), 1, transaction) == 1) {
-                return CONTAINED_AMOUNT;
-            }
+    public FluidStack drain(FluidStack resource, FluidAction action) {
+        if (resource.isEmpty() || !isPurifiedWaterPotion()) {
+            return FluidStack.EMPTY;
         }
 
+        if (resource.is(CONTAINED_FLUID) && FluidLevels.toLevels(resource.getAmount()) >= 1) {
+            if (action.execute()) {
+                this.container = mapToGlassBottle();
+            }
+            return new FluidStack(CONTAINED_FLUID, CONTAINED_AMOUNT);
+        }
+
+        return FluidStack.EMPTY;
+    }
+
+    @Override
+    public FluidStack drain(int maxDrain, FluidAction action) {
+        return drain(new FluidStack(CONTAINED_FLUID, Math.max(maxDrain, 0)), action);
+    }
+
+    @Override
+    public int fill(FluidStack resource, FluidAction action) {
+        // Extraction only
         return 0;
     }
 
     @Override
-    public boolean isResourceBlank() {
-        return getResource().isBlank();
+    public ItemStack getContainer() {
+        return this.container;
     }
 
     @Override
-    public FluidVariant getResource() {
+    public int getTanks() {
+        return 1;
+    }
+
+    @Override
+    public FluidStack getFluidInTank(int tank) {
         if (isPurifiedWaterPotion()) {
-            return CONTAINED_FLUID;
+            return new FluidStack(CONTAINED_FLUID, CONTAINED_AMOUNT);
         } else {
-            return FluidVariant.blank();
+            return FluidStack.EMPTY;
         }
     }
 
     @Override
-    public long getAmount() {
-        if (isPurifiedWaterPotion()) {
-            return CONTAINED_AMOUNT;
-        } else {
-            return 0;
-        }
+    public int getTankCapacity(int tank) {
+        return isPurifiedWaterPotion() ? CONTAINED_AMOUNT : 0;
     }
 
     @Override
-    public long getCapacity() {
-        return getAmount();
+    public boolean isFluidValid(int tank, FluidStack stack) {
+        return stack.is(CONTAINED_FLUID);
+    }
+
+    /** Fabric: ExtractionOnlyStorage */
+    @Override
+    public boolean supportsInsertion() {
+        return false;
     }
 
     @Override
     public String toString() {
-        return "PurifiedWaterPotionStorage[" + context + "]";
+        return "PurifiedWaterPotionStorage[" + container + "]";
     }
 }

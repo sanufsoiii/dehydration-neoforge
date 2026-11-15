@@ -1,13 +1,10 @@
 package net.dehydration.misc;
 
 import net.dehydration.init.RenderInit;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 
-@Environment(EnvType.CLIENT)
 public class ThirstTooltipComponent implements ClientTooltipComponent {
 
     private final int thirstQuench;

@@ -1,3 +1,6 @@
+// NOT COMPILED (port note). Replaced by the GUI layer dehydration:thirst (RenderInit.registerGuiLayers, above
+// VanillaGuiLayers.FOOD_LEVEL). On NeoForge, Gui.getVisibleVehicleHeartRows is no longer called by anything (the air bar is
+// placed by Gui.rightHeight), so the "+1 heart row" part had no effect; the layer adds 10 to rightHeight instead.
 package net.dehydration.mixin.client;
 
 import net.dehydration.thirst.ThirstHudRender;

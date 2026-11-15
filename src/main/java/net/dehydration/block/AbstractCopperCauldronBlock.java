@@ -2,10 +2,6 @@ package net.dehydration.block;
 
 import net.dehydration.block.entity.CopperCauldronBehavior;
 import net.dehydration.init.BlockInit;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorageUtil;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
-import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -30,6 +26,7 @@ import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.fluids.FluidUtil;
 import java.util.Map;
 
 public abstract class AbstractCopperCauldronBlock extends Block {
@@ -52,8 +49,9 @@ public abstract class AbstractCopperCauldronBlock extends Block {
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        Storage<FluidVariant> storage = FluidStorage.SIDED.find(world, pos, hit.getDirection().getOpposite());
-        if (storage != null && FluidStorageUtil.interactWithFluidStorage(storage, player, hand)) {
+        // Fabric: FluidStorage.SIDED.find(...) + FluidStorageUtil.interactWithFluidStorage(storage, player, hand):
+        // fill the held container from the block first, otherwise empty it into the block.
+        if (FluidUtil.interactWithFluidHandler(player, hand, world, pos, hit.getDirection().getOpposite())) {
             return ItemInteractionResult.sidedSuccess(world.isClientSide());
         }
         ItemStack itemStack = player.getItemInHand(hand);

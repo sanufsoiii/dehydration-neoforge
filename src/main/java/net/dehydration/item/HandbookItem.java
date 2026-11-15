@@ -2,7 +2,6 @@ package net.dehydration.item;
 
 import java.util.List;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,11 +12,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import net.neoforged.fml.ModList;
 import vazkii.patchouli.api.PatchouliAPI;
 
 public class HandbookItem extends Item {
 
-    private final boolean isPatchouliLoaded = FabricLoader.getInstance().isModLoaded("patchouli");
+    private final boolean isPatchouliLoaded = ModList.get().isLoaded("patchouli");
 
     public HandbookItem(Properties settings) {
         super(settings);

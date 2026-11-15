@@ -6,10 +6,7 @@ import net.dehydration.init.BlockInit;
 import net.dehydration.init.ConfigInit;
 import net.dehydration.init.ItemInit;
 import net.dehydration.item.LeatherFlask;
-import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
-import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.dehydration.fluid.storage.FluidLevels;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -90,8 +87,8 @@ public class BambooPumpBlock extends BaseEntityBlock {
             ItemStack itemStack = bambooPumpEntity.getItem(0);
             ItemStack itemStack2 = player.getItemInHand(hand);
             if (itemStack.isEmpty()) {
-                Storage<FluidVariant> storage = ContainerItemContext.withConstant(itemStack2).find(FluidStorage.ITEM);
-                if ((storage != null && storage.supportsInsertion()) || (itemStack2.getItem() instanceof LeatherFlask && !LeatherFlask.isFlaskFull(itemStack2))) {
+                // Fabric: ContainerItemContext.withConstant(itemStack2).find(FluidStorage.ITEM), then storage.supportsInsertion()
+                if (FluidLevels.supportsInsertion(FluidLevels.getItemStorage(itemStack2)) || (itemStack2.getItem() instanceof LeatherFlask && !LeatherFlask.isFlaskFull(itemStack2))) {
                     if (!world.isClientSide()) {
                         if (player.isCreative()) {
                             bambooPumpEntity.setItem(0, itemStack2.copy());
@@ -122,8 +119,7 @@ public class BambooPumpBlock extends BaseEntityBlock {
                     }
                     return ItemInteractionResult.sidedSuccess(world.isClientSide());
                 }
-                Storage<FluidVariant> storage = ContainerItemContext.withConstant(itemStack).find(FluidStorage.ITEM);
-                if ((storage != null && storage.supportsInsertion()) || (itemStack.getItem() instanceof LeatherFlask && !LeatherFlask.isFlaskFull(itemStack))) {
+                if (FluidLevels.supportsInsertion(FluidLevels.getItemStorage(itemStack)) || (itemStack.getItem() instanceof LeatherFlask && !LeatherFlask.isFlaskFull(itemStack))) {
                     if (ConfigInit.CONFIG.pump_requires_water) {
                         boolean foundWater = false;
                         for (int i = 0; i < 50; i++) {

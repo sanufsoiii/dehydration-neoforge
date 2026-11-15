@@ -1,0 +1,13 @@
+{
+  "dehydration.port.assets.pack_name": "Dehydration: original assets",
+  "dehydration.port.assets.pack_description": "Textures, models, sounds and texts from your original Dehydration jar",
+  "dehydration.port.assets.title": "Dehydration — unofficial NeoForge port",
+  "dehydration.port.assets.text": "The original textures, models, sounds and texts (including the handbook) are copyrighted (All Rights Reserved), so they are not included in this port. Download the original Dehydration 1.4.2 for Fabric 1.21.1 and put the jar into the resourcepacks folder — the port will use only its graphics, sounds and texts. You do not need to put it into the mods folder.",
+  "dehydration.port.assets.curseforge": "Download original (CurseForge)",
+  "dehydration.port.assets.modrinth": "Download original (Modrinth)",
+  "dehydration.port.assets.open_folder": "Open resourcepacks folder",
+  "dehydration.port.assets.recheck": "Check again",
+  "dehydration.port.assets.continue": "Continue without assets",
+  "dehydration.port.assets.dont_show": "Don't show again",
+  "dehydration.port.assets.not_found": "File not found in resourcepacks"
+}

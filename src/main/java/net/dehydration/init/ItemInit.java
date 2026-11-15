@@ -1,15 +1,11 @@
 package net.dehydration.init;
 
 import net.dehydration.DehydrationMain;
-import net.dehydration.block.entity.BambooPumpEntity;
 import net.dehydration.item.HandbookItem;
 import net.dehydration.item.LeatherFlask;
 import net.dehydration.item.WaterBowlItem;
 import net.dehydration.item.component.FlaskComponent;
 import net.dehydration.item.storage.BambooPumpItemStorage;
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
-import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
@@ -27,6 +23,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,6 +34,8 @@ import java.util.function.UnaryOperator;
 public class ItemInit {
     // Item Group
     public static final ResourceKey<CreativeModeTab> DEHYDRATION_ITEM_GROUP = ResourceKey.create(Registries.CREATIVE_MODE_TAB, ResourceLocation.fromNamespaceAndPath("dehydration", "item_group"));
+    // Fabric: one ItemGroupEvents.modifyEntriesEvent listener per item; their registration order is the tab order.
+    private static final List<Item> ITEM_GROUP_ENTRIES = new ArrayList<>();
     // Map and List
     private static final Map<ResourceLocation, Item> ITEMS = new LinkedHashMap<>();
     public static final List<Item> FLASK_ITEM_LIST = new ArrayList<Item>();
@@ -60,12 +60,17 @@ public class ItemInit {
     public static final Item PURIFIED_WATER_BOWL = register("purified_water_bowl", new WaterBowlItem(new Item.Properties().stacksTo(1), false));
 
     private static Item register(String name, Item item) {
-        ItemGroupEvents.modifyEntriesEvent(DEHYDRATION_ITEM_GROUP).register(entries -> entries.accept(item));
+        addToItemGroup(item);
         ITEMS.put(DehydrationMain.identifierOf(name), item);
         if (name.contains("flask")) {
             FLASK_ITEM_LIST.add(item);
         }
         return item;
+    }
+
+    /** Adds an item to the end of the Dehydration creative tab (Fabric: ItemGroupEvents.modifyEntriesEvent). */
+    public static void addToItemGroup(Item item) {
+        ITEM_GROUP_ENTRIES.add(item);
     }
 
     private static Holder<Potion> registerPotion(String name, Potion potion) {
@@ -77,13 +82,21 @@ public class ItemInit {
     }
 
     public static void init() {
+        // Fabric: FabricItemGroup.builder(); the entries come from the list filled by register()/addToItemGroup()
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, DEHYDRATION_ITEM_GROUP,
-                FabricItemGroup.builder().icon(() -> new ItemStack(ItemInit.LEATHER_FLASK)).title(Component.translatable("item.dehydration.item_group")).build());
+                CreativeModeTab.builder().icon(() -> new ItemStack(ItemInit.LEATHER_FLASK)).title(Component.translatable("item.dehydration.item_group"))
+                        .displayItems((parameters, output) -> ITEM_GROUP_ENTRIES.forEach(output::accept)).build());
         for (ResourceLocation id : ITEMS.keySet()) {
             Registry.register(BuiltInRegistries.ITEM, id, ITEMS.get(id));
         }
-        // register item storage for bamboo pump
-        ItemStorage.SIDED.registerForBlockEntities((blockEntity, context) -> new BambooPumpItemStorage((BambooPumpEntity) blockEntity), BlockInit.BAMBOO_PUMP_ENTITY);
+        // Item storage for the bamboo pump: see registerCapabilities
+    }
+
+    /**
+     * Fabric: {@code ItemStorage.SIDED.registerForBlockEntities(... BambooPumpItemStorage ..., BAMBOO_PUMP_ENTITY)} in init().
+     */
+    public static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, BlockInit.BAMBOO_PUMP_ENTITY, (blockEntity, context) -> new BambooPumpItemStorage(blockEntity));
     }
 
 }

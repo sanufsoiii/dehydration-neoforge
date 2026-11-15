@@ -27,10 +27,23 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
 public abstract class PurifiedWaterFluid extends FlowingFluid {
+    /**
+     * Port: NeoForge requires a FluidType for every modded fluid. On Fabric, purified water is in the minecraft:water fluid
+     * tag, and vanilla entity code (swimming, drowning, splashing, extinguishing, bubbles, fog) checks that tag; on NeoForge
+     * the same code checks for the water FluidType instead. Using the water type keeps that behavior identical.
+     * Rendering tint: see mixin.client.LiquidBlockRendererMixin.
+     */
+    @Override
+    public FluidType getFluidType() {
+        return NeoForgeMod.WATER_TYPE.value();
+    }
+
     @Override
     public Fluid getFlowing() {
         return FluidInit.PURIFIED_FLOWING_WATER;

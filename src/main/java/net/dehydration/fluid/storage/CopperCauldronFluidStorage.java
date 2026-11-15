@@ -1,14 +1,7 @@
 package net.dehydration.fluid.storage;
 
-import com.google.common.primitives.Ints;
 import net.dehydration.init.BlockInit;
 import net.dehydration.init.FluidInit;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
-import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
-import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
-import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
-import net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -17,62 +10,76 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
-public class CopperCauldronFluidStorage extends SnapshotParticipant<BlockState> implements SingleSlotStorage<FluidVariant> {
+/**
+ * Fabric: {@code SnapshotParticipant<BlockState> implements SingleSlotStorage<FluidVariant>}. NeoForge has no
+ * transactions: SIMULATE only computes, EXECUTE changes the block state right away with {@code setBlockAndUpdate}
+ * (the Fabric version set the final state with {@code setBlockAndUpdate} in {@code onFinalCommit}).
+ * Amounts: one level = one bottle, see {@link FluidLevels}.
+ */
+public class CopperCauldronFluidStorage implements IFluidHandler {
 
     private final Level world;
     private final BlockPos pos;
-
-    private BlockState lastReleasedSnapshot;
 
     public CopperCauldronFluidStorage(Level world, BlockPos pos) {
         this.world = world;
         this.pos = pos;
     }
 
+    private BlockState createSnapshot() {
+        return world.getBlockState(pos);
+    }
+
     private CopperCauldronFluidContent getCurrentContent() {
         return new CopperCauldronFluidContent(createSnapshot().getBlock());
     }
 
-    private void updateLevel(CopperCauldronFluidContent newContent, int level, TransactionContext transaction) {
-        updateSnapshots(transaction);
+    private void updateLevel(CopperCauldronFluidContent newContent, int level, FluidAction action) {
+        if (action.simulate()) {
+            return;
+        }
         BlockState newState = newContent.block.defaultBlockState();
 
         if (newContent.levelProperty != null) {
             newState = newState.setValue(newContent.levelProperty, level);
         }
 
-        world.setBlock(pos, newState, 0);
+        world.setBlockAndUpdate(pos, newState);
     }
 
     @Override
-    public long insert(FluidVariant fluidVariant, long maxAmount, TransactionContext transaction) {
-        StoragePreconditions.notBlankNotNegative(fluidVariant, maxAmount);
-
-        if (!fluidVariant.isOf(Fluids.WATER) && !fluidVariant.isOf(FluidInit.PURIFIED_WATER)) {
+    public int fill(FluidStack resource, FluidAction action) {
+        if (resource.isEmpty()) {
             return 0;
         }
 
-        CopperCauldronFluidContent insertContent = new CopperCauldronFluidContent(fluidVariant.getFluid());
+        if (!resource.is(Fluids.WATER) && !resource.is(FluidInit.PURIFIED_WATER)) {
+            return 0;
+        }
 
-        int maxLevelsInserted = Ints.saturatedCast(maxAmount / insertContent.amountPerLevel);
+        CopperCauldronFluidContent insertContent = new CopperCauldronFluidContent(resource.getFluid());
+
+        int maxLevelsInserted = FluidLevels.toLevels(resource.getAmount());
 
         if (getAmount() == 0) {
             int levelsInserted = Math.min(maxLevelsInserted, insertContent.maxLevel);
 
             if (levelsInserted > 0) {
-                updateLevel(insertContent, levelsInserted, transaction);
+                updateLevel(insertContent, levelsInserted, action);
             }
 
-            return levelsInserted * insertContent.amountPerLevel;
+            return FluidLevels.toAmount(levelsInserted);
         }
 
         CopperCauldronFluidContent currentContent = getCurrentContent();
         CopperCauldronFluidContent mixedContent;
 
-        if (fluidVariant.isOf(currentContent.fluid)) {
+        if (resource.is(currentContent.fluid)) {
             mixedContent = currentContent;
-        } else if (fluidVariant.isOf(Fluids.WATER) || fluidVariant.isOf(FluidInit.PURIFIED_WATER)) {
+        } else if (resource.is(Fluids.WATER) || resource.is(FluidInit.PURIFIED_WATER)) {
             mixedContent = new CopperCauldronFluidContent(Fluids.WATER);
         } else {
             return 0;
@@ -82,84 +89,80 @@ public class CopperCauldronFluidStorage extends SnapshotParticipant<BlockState> 
         int levelsInserted = Math.min(maxLevelsInserted, currentContent.maxLevel - currentLevel);
 
         if (levelsInserted > 0) {
-            updateLevel(mixedContent, currentLevel + levelsInserted, transaction);
+            updateLevel(mixedContent, currentLevel + levelsInserted, action);
         }
 
-        return levelsInserted * mixedContent.amountPerLevel;
+        return FluidLevels.toAmount(levelsInserted);
     }
 
     @Override
-    public long extract(FluidVariant fluidVariant, long maxAmount, TransactionContext transaction) {
-        StoragePreconditions.notBlankNotNegative(fluidVariant, maxAmount);
+    public FluidStack drain(FluidStack resource, FluidAction action) {
+        if (resource.isEmpty()) {
+            return FluidStack.EMPTY;
+        }
 
         CopperCauldronFluidContent currentContent = getCurrentContent();
 
-        if (fluidVariant.isOf(currentContent.fluid)) {
-            int maxLevelsExtracted = Ints.saturatedCast(maxAmount / currentContent.amountPerLevel);
-            int currentLevel = currentContent.currentLevel(createSnapshot());
-            int levelsExtracted = Math.min(maxLevelsExtracted, currentLevel);
+        if (resource.is(currentContent.fluid)) {
+            return extractLevels(currentContent, FluidLevels.toLevels(resource.getAmount()), action);
+        }
 
-            if (levelsExtracted > 0) {
-                if (levelsExtracted == currentLevel) {
-                    updateSnapshots(transaction);
-                    world.setBlock(pos, BlockInit.COPPER_CAULDRON_BLOCK.defaultBlockState(), 0);
-                } else {
-                    updateLevel(currentContent, currentLevel - levelsExtracted, transaction);
+        return FluidStack.EMPTY;
+    }
+
+    @Override
+    public FluidStack drain(int maxDrain, FluidAction action) {
+        CopperCauldronFluidContent currentContent = getCurrentContent();
+        if (currentContent.fluid == Fluids.EMPTY) {
+            return FluidStack.EMPTY;
+        }
+        return extractLevels(currentContent, FluidLevels.toLevels(maxDrain), action);
+    }
+
+    private FluidStack extractLevels(CopperCauldronFluidContent currentContent, int maxLevelsExtracted, FluidAction action) {
+        int currentLevel = currentContent.currentLevel(createSnapshot());
+        int levelsExtracted = Math.min(maxLevelsExtracted, currentLevel);
+
+        if (levelsExtracted > 0) {
+            if (levelsExtracted == currentLevel) {
+                if (action.execute()) {
+                    world.setBlockAndUpdate(pos, BlockInit.COPPER_CAULDRON_BLOCK.defaultBlockState());
                 }
+            } else {
+                updateLevel(currentContent, currentLevel - levelsExtracted, action);
             }
-
-            return levelsExtracted * currentContent.amountPerLevel;
+            return new FluidStack(currentContent.fluid, FluidLevels.toAmount(levelsExtracted));
         }
 
-        return 0;
+        return FluidStack.EMPTY;
     }
 
     @Override
-    public boolean isResourceBlank() {
-        return getResource().isBlank();
+    public int getTanks() {
+        return 1;
     }
 
     @Override
-    public FluidVariant getResource() {
-        return FluidVariant.of(getCurrentContent().fluid);
-    }
-
-    @Override
-    public long getAmount() {
+    public FluidStack getFluidInTank(int tank) {
         CopperCauldronFluidContent currentContent = getCurrentContent();
-        return currentContent.currentLevel(createSnapshot()) * currentContent.amountPerLevel;
+        int amount = getAmount();
+        return amount > 0 ? new FluidStack(currentContent.fluid, amount) : FluidStack.EMPTY;
     }
 
     @Override
-    public long getCapacity() {
+    public boolean isFluidValid(int tank, FluidStack stack) {
+        return stack.is(Fluids.WATER) || stack.is(FluidInit.PURIFIED_WATER);
+    }
+
+    public int getAmount() {
         CopperCauldronFluidContent currentContent = getCurrentContent();
-        return currentContent.maxLevel * currentContent.amountPerLevel;
+        return FluidLevels.toAmount(currentContent.currentLevel(createSnapshot()));
     }
 
     @Override
-    public BlockState createSnapshot() {
-        return world.getBlockState(pos);
-    }
-
-    @Override
-    public void readSnapshot(BlockState savedState) {
-        world.setBlock(pos, savedState, 0);
-    }
-
-    @Override
-    protected void releaseSnapshot(BlockState snapshot) {
-        lastReleasedSnapshot = snapshot;
-    }
-
-    @Override
-    public void onFinalCommit() {
-        BlockState state = createSnapshot();
-        BlockState originalState = lastReleasedSnapshot;
-
-        if (originalState != state) {
-            world.setBlock(pos, originalState, 0);
-            world.setBlockAndUpdate(pos, state);
-        }
+    public int getTankCapacity(int tank) {
+        CopperCauldronFluidContent currentContent = getCurrentContent();
+        return currentContent.capacity;
     }
 
     @Override
@@ -171,7 +174,7 @@ public class CopperCauldronFluidStorage extends SnapshotParticipant<BlockState> 
 
         final Block block;
         final Fluid fluid;
-        final long amountPerLevel;
+        final int capacity;
         final int maxLevel;
         final IntegerProperty levelProperty;
 
@@ -179,20 +182,20 @@ public class CopperCauldronFluidStorage extends SnapshotParticipant<BlockState> 
             if (block == BlockInit.COPPER_WATER_CAULDRON_BLOCK) {
                 this.block = block;
                 fluid = Fluids.WATER;
-                amountPerLevel = FluidConstants.BOTTLE;
                 maxLevel = 3;
+                capacity = FluidLevels.toAmount(maxLevel);
                 levelProperty = LayeredCauldronBlock.LEVEL;
             } else if (block == BlockInit.COPPER_PURIFIED_WATER_CAULDRON_BLOCK) {
                 this.block = block;
                 fluid = FluidInit.PURIFIED_WATER;
-                amountPerLevel = FluidConstants.BOTTLE;
                 maxLevel = 3;
+                capacity = FluidLevels.toAmount(maxLevel);
                 levelProperty = LayeredCauldronBlock.LEVEL;
             } else {
                 this.block = BlockInit.COPPER_CAULDRON_BLOCK;
                 fluid = Fluids.EMPTY;
-                amountPerLevel = FluidConstants.BUCKET;
                 maxLevel = 1;
+                capacity = FluidLevels.BUCKET;
                 levelProperty = null;
             }
         }
@@ -201,20 +204,20 @@ public class CopperCauldronFluidStorage extends SnapshotParticipant<BlockState> 
             if (fluid == Fluids.WATER) {
                 this.fluid = fluid;
                 block = BlockInit.COPPER_WATER_CAULDRON_BLOCK;
-                amountPerLevel = FluidConstants.BOTTLE;
                 maxLevel = 3;
+                capacity = FluidLevels.toAmount(maxLevel);
                 levelProperty = LayeredCauldronBlock.LEVEL;
             } else if (fluid == FluidInit.PURIFIED_WATER) {
                 this.fluid = fluid;
                 block = BlockInit.COPPER_PURIFIED_WATER_CAULDRON_BLOCK;
-                amountPerLevel = FluidConstants.BOTTLE;
                 maxLevel = 3;
+                capacity = FluidLevels.toAmount(maxLevel);
                 levelProperty = LayeredCauldronBlock.LEVEL;
             } else {
                 this.fluid = Fluids.EMPTY;
                 block = BlockInit.COPPER_CAULDRON_BLOCK;
-                amountPerLevel = FluidConstants.BUCKET;
                 maxLevel = 1;
+                capacity = FluidLevels.BUCKET;
                 levelProperty = null;
             }
         }

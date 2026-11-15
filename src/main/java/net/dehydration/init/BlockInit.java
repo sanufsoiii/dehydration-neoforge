@@ -6,18 +6,21 @@ import net.dehydration.block.entity.BambooPumpEntity;
 import net.dehydration.block.entity.CampfireCauldronEntity;
 import net.dehydration.block.entity.CopperCauldronBehavior;
 import net.dehydration.block.entity.RainwaterCollectorBehavior;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 
@@ -35,7 +38,13 @@ public class BlockInit {
     public static final Block BAMBOO_PUMP_BLOCK = register("bamboo_pump", true,
             new BambooPumpBlock(BlockBehaviour.Properties.of().mapColor(MapColor.PLANT).pushReaction(PushReaction.DESTROY).strength(1.2f, 4.0f).sound(SoundType.BAMBOO)));
     public static final Block PURIFIED_WATER = register("purified_water", false, new LiquidBlock(FluidInit.PURIFIED_WATER, BlockBehaviour.Properties.of().mapColor(MapColor.WATER).replaceable()
-            .noCollission().strength(100.0f).pushReaction(PushReaction.DESTROY).noLootTable().liquid().sound(SoundType.EMPTY)));
+            .noCollission().strength(100.0f).pushReaction(PushReaction.DESTROY).noLootTable().liquid().sound(SoundType.EMPTY)) {
+        // Fabric: FluidRenderHandlerRegistry.setBlockTransparency(PURIFIED_WATER, true) -> fluid faces next to this block use the overlay texture
+        @Override
+        public boolean shouldDisplayFluidOverlay(BlockState state, BlockAndTintGetter level, BlockPos pos, FluidState fluidState) {
+            return true;
+        }
+    });
 
     public static final Block RAINWATER_COLLECTOR_BLOCK = register("rainwater_collector", true, new RainwaterCollectorBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL)));
     public static final Block RAINWATER_WATER_COLLECTOR_BLOCK = register("water_rainwater_collector", false,
@@ -56,7 +65,8 @@ public class BlockInit {
     private static Block register(ResourceLocation id, boolean addItemGroup, Block block) {
         if (addItemGroup) {
             Item item = Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(block, new Item.Properties()));
-            ItemGroupEvents.modifyEntriesEvent(ItemInit.DEHYDRATION_ITEM_GROUP).register(entries -> entries.accept(item));
+            // Fabric: ItemGroupEvents.modifyEntriesEvent(ItemInit.DEHYDRATION_ITEM_GROUP).register(entries -> entries.accept(item))
+            ItemInit.addToItemGroup(item);
         }
         return Registry.register(BuiltInRegistries.BLOCK, id, block);
     }

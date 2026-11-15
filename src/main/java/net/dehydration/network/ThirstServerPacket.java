@@ -8,26 +8,36 @@ import net.dehydration.access.ThirstManagerAccess;
 import net.dehydration.network.packet.ExcludedThirstPacket;
 import net.dehydration.network.packet.HydrationTemplatePacket;
 import net.dehydration.network.packet.ThirstPacket;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public class ThirstServerPacket {
 
-    public static void init() {
-        PayloadTypeRegistry.playS2C().register(ThirstPacket.PACKET_ID, ThirstPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playS2C().register(ExcludedThirstPacket.PACKET_ID, ExcludedThirstPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playS2C().register(HydrationTemplatePacket.PACKET_ID, HydrationTemplatePacket.PACKET_CODEC);
+    public static void init(IEventBus modBus) {
+        modBus.addListener(RegisterPayloadHandlersEvent.class, ThirstServerPacket::register);
+    }
+
+    // Fabric: PayloadTypeRegistry.playS2C().register(...) here and ClientPlayNetworking.registerGlobalReceiver(...) in
+    // ThirstClientPacket.init(). NeoForge registers a payload together with its handler, on both sides. The client handlers
+    // in ThirstClientPacket only use common classes, so referencing them here is safe on a dedicated server.
+    private static void register(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar("1");
+        registrar.playToClient(ThirstPacket.PACKET_ID, ThirstPacket.PACKET_CODEC, ThirstClientPacket::handleThirstPacket);
+        registrar.playToClient(ExcludedThirstPacket.PACKET_ID, ExcludedThirstPacket.PACKET_CODEC, ThirstClientPacket::handleExcludedThirstPacket);
+        registrar.playToClient(HydrationTemplatePacket.PACKET_ID, HydrationTemplatePacket.PACKET_CODEC, ThirstClientPacket::handleHydrationTemplatePacket);
     }
 
     public static void writeS2CExcludedSyncPacket(ServerPlayer serverPlayerEntity, boolean setThirst) {
-        ServerPlayNetworking.send(serverPlayerEntity, new ExcludedThirstPacket(serverPlayerEntity.getId(), setThirst));
+        PacketDistributor.sendToPlayer(serverPlayerEntity, new ExcludedThirstPacket(serverPlayerEntity.getId(), setThirst));
     }
 
     public static void writeS2CThirstUpdatePacket(ServerPlayer serverPlayerEntity) {
-        ServerPlayNetworking.send(serverPlayerEntity, new ThirstPacket(serverPlayerEntity.getId(), ((ThirstManagerAccess) serverPlayerEntity).getThirstManager().getThirstLevel()));
+        PacketDistributor.sendToPlayer(serverPlayerEntity, new ThirstPacket(serverPlayerEntity.getId(), ((ThirstManagerAccess) serverPlayerEntity).getThirstManager().getThirstLevel()));
     }
 
     public static void writeS2CHydrationTemplateSyncPacket(ServerPlayer serverPlayerEntity) {
@@ -42,6 +52,6 @@ public class ThirstServerPacket {
                 templateIdentifiers.add(BuiltInRegistries.ITEM.getKey(item));
             });
         });
-        ServerPlayNetworking.send(serverPlayerEntity, new HydrationTemplatePacket(templateList, templateIdentifiers));
+        PacketDistributor.sendToPlayer(serverPlayerEntity, new HydrationTemplatePacket(templateList, templateIdentifiers));
     }
 }

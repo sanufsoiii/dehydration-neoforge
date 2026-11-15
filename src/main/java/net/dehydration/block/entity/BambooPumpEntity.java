@@ -3,15 +3,7 @@ package net.dehydration.block.entity;
 import net.dehydration.init.BlockInit;
 import net.dehydration.init.ConfigInit;
 import net.dehydration.init.FluidInit;
-import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
-import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
-import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
-import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
-import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
-import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.dehydration.fluid.storage.FluidLevels;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.core.NonNullList;
@@ -24,6 +16,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
 
 public class BambooPumpEntity extends BlockEntity implements Container {
 
@@ -85,16 +81,15 @@ public class BambooPumpEntity extends BlockEntity implements Container {
     private void updateInventory() {
         ItemStack itemStack = getItem(0);
         if (!itemStack.isEmpty()) {
-            Storage<FluidVariant> fluidStorage = null;
-            Storage<ItemVariant> itemStorage = ItemStorage.SIDED.find(this.level, this.worldPosition, null);
-            if (itemStorage instanceof SingleSlotStorage<ItemVariant> singleSlotStorage) {
-                fluidStorage = ContainerItemContext.ofSingleSlot(singleSlotStorage).find(FluidStorage.ITEM);
-            }
-            if (fluidStorage != null && fluidStorage.supportsInsertion()) {
-                long amount = pumpCount * FluidConstants.BOTTLE * 2;
-                try (Transaction transaction = Transaction.openOuter()) {
-                    if (fluidStorage.insert(FluidVariant.of(FluidInit.PURIFIED_WATER), amount, transaction) > 0) {
-                        transaction.commit();
+            // Fabric: the fluid storage of the item in the pump's own item storage (ContainerItemContext.ofSingleSlot),
+            // filled inside a transaction that was committed only if something was inserted.
+            IFluidHandlerItem fluidStorage = itemStack.getCapability(Capabilities.FluidHandler.ITEM);
+            if (fluidStorage != null && FluidLevels.supportsInsertion(fluidStorage)) {
+                int amount = FluidLevels.toAmount(pumpCount * 2);
+                try {
+                    if (fluidStorage.fill(new FluidStack(FluidInit.PURIFIED_WATER, amount), IFluidHandler.FluidAction.EXECUTE) > 0) {
+                        // Fabric: the item slot storage wrote the exchanged stack back with setItem(0, ...)
+                        this.setItem(0, fluidStorage.getContainer());
                         pumpCount = 0;
                         cooldown = ConfigInit.CONFIG.pump_cooldown;
                         this.setChanged();

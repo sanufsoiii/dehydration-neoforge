@@ -9,8 +9,6 @@ import net.dehydration.init.EffectInit;
 import net.dehydration.init.RenderInit;
 import net.dehydration.item.LeatherFlask;
 import net.dehydration.misc.ThirstTooltipData;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
@@ -19,7 +17,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
-@Environment(EnvType.CLIENT)
 public class ThirstHudRender {
 
     private static float flashAlpha = 0f;
