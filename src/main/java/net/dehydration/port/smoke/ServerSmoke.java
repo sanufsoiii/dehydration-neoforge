@@ -399,9 +399,13 @@ public final class ServerSmoke {
         long recipes = server.getRecipeManager().getRecipes().stream().filter(holder -> DehydrationMain.MOD_ID.equals(holder.id().getNamespace())).count();
         check("recipes loaded", () -> recipes, recipes == 18 && server.getRecipeManager().byKey(DehydrationMain.identifierOf("purified_water_bottle")).isPresent());
 
-        // Brewing (RegisterBrewingRecipesEvent)
+        // Brewing (RegisterBrewingRecipesEvent): all three original mixes
         ItemStack waterPotion = PotionContents.createItemStack(Items.POTION, Potions.WATER);
-        check("brewing water + charcoal", () -> "", server.potionBrewing().hasMix(waterPotion, new ItemStack(Items.CHARCOAL)));
+        ItemStack purifiedWaterPotion = PotionContents.createItemStack(Items.POTION, ItemInit.PURIFIED_WATER);
+        boolean brewing = server.potionBrewing().hasMix(waterPotion, new ItemStack(Items.CHARCOAL))
+                && server.potionBrewing().hasMix(waterPotion, new ItemStack(Items.KELP))
+                && server.potionBrewing().hasMix(purifiedWaterPotion, new ItemStack(Items.GHAST_TEAR));
+        check("brewing mixes", () -> brewing, brewing);
 
         // Cauldron and dispenser behaviors registered in common setup
         check("cauldron behaviors", () -> "", CauldronInteraction.EMPTY.map().containsKey(ItemInit.PURIFIED_BUCKET) && CauldronInteraction.WATER.map().containsKey(ItemInit.WATER_BOWL)
