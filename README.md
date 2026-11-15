@@ -37,6 +37,15 @@ Requires JDK 21.
 
 The mod jar is in `build/libs/`.
 
+Optional integration builds (for example the EnvironmentZ NeoForge port) can consume the API from the local Maven
+repository:
+
+```bash
+./gradlew publishToMavenLocal
+```
+
+Coordinates: `net.dehydration:dehydration-neoforge:1.4.2-neoforge.0.1`.
+
 ## Reporting bugs
 
 This is an **unofficial** port. Please **do not** report its bugs to Globox_Z or on the original issue tracker. Use this repository instead: https://github.com/sanufsoiii/dehydration-neoforge/issues

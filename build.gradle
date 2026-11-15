@@ -1,5 +1,6 @@
 plugins {
     id 'java-library'
+    id 'maven-publish'
     id 'net.neoforged.moddev' version '2.0.91'
 }
 
@@ -102,4 +103,14 @@ tasks.withType(JavaCompile).configureEach {
 
 jar {
     from('LICENSE') { rename { "${it}_dehydration" } }
+}
+
+// Published for optional integrations of other NeoForge ports (EnvironmentZ consumes the API classes at compile time).
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+            artifactId = 'dehydration-neoforge'
+        }
+    }
 }
