@@ -13,7 +13,7 @@ The port builds and starts on both the client (title screen) and a dedicated ser
 
 Optional integrations kept from the original:
 
-- [Patchouli](https://modrinth.com/mod/patchouli) for NeoForge 1.21.1 — opens the handbook; without it the handbook only shows its tooltip.
+- [Patchouli](https://modrinth.com/mod/patchouli) for NeoForge 1.21.1 (tested with `1.21.1-92-NEOFORGE`) — opens the handbook. Optional, as in the original: without it the handbook cannot open and shows the original `§cPatchouli mod is missing` tooltip.
 - [EMI](https://modrinth.com/mod/emi) for NeoForge 1.21.1 — world interaction recipes for bowls and bottles.
 
 The Puddles and Origins integrations are not available on NeoForge 1.21.1; their Fabric-only code is kept in `_excluded/` and is not compiled. The EnvironmentZ API contract (`net.dehydration.access.ThirstManagerAccess`, `ThirstManager#addDehydration`, `#getThirstLevel`) is preserved for the EnvironmentZ NeoForge port.
