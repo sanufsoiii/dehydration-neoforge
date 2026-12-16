@@ -54,6 +54,6 @@ This is an **unofficial** port. Please **do not** report its bugs to Globox_Z or
 
 - Dehydration was created by **Globox_Z**: https://github.com/Globox1997/Dehydration. All gameplay design, art, sounds and names belong to them.
 - This port is not affiliated with or endorsed by the original author.
-- Code: **GPL-3.0-only**, same as the original code (see `LICENSE`; also shipped in the jar as `LICENSE_dehydration`).
+- Code: **GPL-3.0-only**, same as the original code (see `LICENSE` and `NOTICE_MODIFICATIONS.txt`; also shipped in the jar as `LICENSE` and `LICENSE_dehydration`). Modified 2026-11 to 2026-12 by **sanufsoiii** from Dehydration 1.4.2 by Globox_Z.
 - All original assets are **All Rights Reserved** and are not redistributed by this port.
 - The `_excluded/` folder keeps original Fabric-only code (ModMenu integration, bootstrap/HUD mixins replaced by NeoForge mechanisms, Puddles/Origins compatibility) for reference; it is not compiled.

@@ -85,6 +85,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_license            : mod_license,
             mod_version            : mod_version,
             mod_authors            : mod_authors,
+            mod_credits            : mod_credits,
             mod_description        : mod_description,
     ]
     inputs.properties replaceProperties
@@ -102,7 +103,9 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 jar {
+    from('LICENSE')
     from('LICENSE') { rename { "${it}_dehydration" } }
+    from('NOTICE_MODIFICATIONS.txt')
 }
 
 // Published for optional integrations of other NeoForge ports (EnvironmentZ consumes the API classes at compile time).

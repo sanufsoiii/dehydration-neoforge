@@ -1,0 +1,31 @@
+NOTICE OF MODIFICATIONS (GPL-3.0 Section 5(a) and Section 6)
+
+Project: Dehydration (Unofficial NeoForge 1.21.1 Port)
+Original Mod: Dehydration (Fabric 1.21.1, version 1.4.2) by Globox_Z
+Original Source: https://github.com/Globox1997/Dehydration
+License (Code): GNU General Public License v3.0 only (GPL-3.0-only)
+
+Modification Notice:
+This software is a modified, unofficial NeoForge 1.21.1 port created and
+maintained by sanufsoiii, based on Globox_Z's original Fabric mod Dehydration.
+Modified dates: 2026-11 through 2026-12.
+This port is not affiliated with or endorsed by Globox_Z.
+
+Summary of Modifications:
+- Ported Fabric loader, networking, registries, events, config, and mixins
+  to NeoForge 1.21.1 (Minecraft 1.21.1).
+- Excluded all All Rights Reserved (ARR) client assets (textures, models,
+  sounds, original translations, Patchouli book texts) from redistribution;
+  added a runtime loader that mounts client assets from a user-supplied
+  original Dehydration jar placed in the resourcepacks folder.
+
+Corresponding Source Offer (GPL-3.0 Section 6):
+The complete corresponding source code for this modified version is publicly
+available at:
+https://github.com/sanufsoiii/dehydration-neoforge
+
+Issue Tracker:
+https://github.com/sanufsoiii/dehydration-neoforge/issues
+
+See the accompanying LICENSE file for the full text of the GNU General Public
+License v3.0.

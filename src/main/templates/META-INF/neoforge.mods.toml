@@ -7,7 +7,9 @@ issueTrackerURL="https://github.com/sanufsoiii/dehydration-neoforge/issues"
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
+displayURL="https://github.com/sanufsoiii/dehydration-neoforge"
 authors="${mod_authors}"
+credits="${mod_credits}"
 description='''${mod_description}'''
 
 [[mixins]]
