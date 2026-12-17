@@ -25,6 +25,7 @@ public class CampfireCauldronFluidStorage implements IFluidHandler {
     private final BlockPos pos;
     private final BlockState state;
     private final CampfireCauldronEntity campfireCauldronEntity;
+    private boolean updateBoiling = false;
 
     public CampfireCauldronFluidStorage(Level world, BlockPos pos, BlockState state, CampfireCauldronEntity campfireCauldronEntity) {
         this.world = world;
@@ -69,8 +70,10 @@ public class CampfireCauldronFluidStorage implements IFluidHandler {
             return 0;
         }
         if (action.execute()) {
-            boolean updateBoiling = variant() != FluidInit.PURIFIED_WATER || resource.getFluid() != FluidInit.PURIFIED_WATER;
-            onFinalCommit(fluidLevel + levelIncrease, updateBoiling);
+            if (variant() != FluidInit.PURIFIED_WATER || resource.getFluid() != FluidInit.PURIFIED_WATER) {
+                this.updateBoiling = true;
+            }
+            onFinalCommit(fluidLevel + levelIncrease);
         }
         return FluidLevels.toAmount(levelIncrease);
     }
@@ -98,17 +101,20 @@ public class CampfireCauldronFluidStorage implements IFluidHandler {
         if (levelDecrease <= 0) {
             return FluidStack.EMPTY;
         }
-        if (action.execute()) {
-            onFinalCommit(fluidLevel - levelDecrease, false);
+        if (action.simulate()) {
+            // Mirrors Fabric's aborted test transaction -> readSnapshot setting updateBoiling for unboiled water.
+            this.updateBoiling = variant() != FluidInit.PURIFIED_WATER;
+        } else if (action.execute()) {
+            onFinalCommit(fluidLevel - levelDecrease);
         }
         return new FluidStack(extracted, FluidLevels.toAmount(levelDecrease));
     }
 
-    private void onFinalCommit(int fluidLevel, boolean updateBoiling) {
+    private void onFinalCommit(int fluidLevel) {
         BlockState currentState = currentState();
         if (currentState.getBlock() instanceof CampfireCauldronBlock campfireCauldronBlock) {
             campfireCauldronBlock.setLevel(this.world, this.pos, currentState, fluidLevel);
-            if (updateBoiling) {
+            if (this.updateBoiling) {
                 this.campfireCauldronEntity.onFillingCauldron();
             }
         }
